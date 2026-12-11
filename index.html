@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metronome: can an eavesdropper tell what you asked a chatbot?</title>
+<meta name="description" content="An interactive demo: encrypted chatbot traffic leaks whether you asked a medical question through its timing alone, and Metronome seals it. Real recordings, CS 2420 at Harvard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --body: #1c1d1a; --deck: #262722; --deck-2: #2e2f29; --well: #141512; --rule: #3a3b34; --rule-2: #4a4b43;
+  --ink: #f1eee6; --ink-2: #c3bfb3; --ink-3: #9a968b;
+  --c-open: #ff6b3d; --c-padded: #ffb524; --c-beat: #c9df45; --c-bounded: #4cc6dc; --c-sealed: #ece8de;
+  --paper: #e9ebe8; --paper-ink: #1c1d1a; --paper-ink-2: #45463f; --paper-rule: #c9ccc6;
+  --d-open: #d2461a; --d-padded: #a86f00; --d-beat: #6c7d0c; --d-bounded: #137f93; --d-sealed: #4a4b43;
+  --narrow: "wdth" 72; --cond: "wdth" 84;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--body); color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif; font-size: 17px; line-height: 1.5; font-variation-settings: "wdth" 100;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, select { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--c-padded); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: min(1180px, 100% - 40px); margin-inline: auto; }
+.num { font-variant-numeric: tabular-nums; }
+.silk { font-size: 11.5px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase;
+  font-variation-settings: var(--narrow); color: var(--ink-3); }
+
+/* ---------- top bar ---------- */
+.top { border-bottom: 1px solid var(--rule); }
+.top .wrap { display: flex; align-items: center; gap: 28px; min-height: 60px; }
+.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 750; font-size: 19px;
+  letter-spacing: -.01em; font-variation-settings: var(--cond); }
+.mark svg { width: 26px; height: 26px; }
+.top nav { margin-left: auto; display: flex; gap: 22px; }
+.top nav a { text-decoration: none; color: var(--ink-2); font-size: 15px; }
+.top nav a:hover { color: var(--ink); }
+
+/* ---------- intro ---------- */
+.intro { padding: 48px 0 30px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 48px; align-items: end; }
+h1 { margin: 0; font-size: clamp(38px, 5.4vw, 70px); line-height: .98; letter-spacing: -.025em; font-weight: 800;
+  font-variation-settings: "wdth" 78; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--c-open); }
+.lede { margin: 0 0 6px; font-size: 19px; line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
+.lede strong { color: var(--ink); font-weight: 650; }
+
+/* ---------- the deck ---------- */
+.deck { background: var(--deck); border-radius: 22px; padding: 22px; margin-bottom: 72px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 24px 60px -20px rgba(0,0,0,.65), 0 2px 6px rgba(0,0,0,.35); }
+.deck-row { display: grid; gap: 16px; }
+.qbar { grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+.screen { background: var(--well); border-radius: 12px; box-shadow: inset 0 2px 8px rgba(0,0,0,.6); border: 1px solid #0c0c0b; }
+.qscreen { padding: 12px 16px 14px; min-width: 0; }
+.qscreen .silk { display: flex; gap: 10px; align-items: center; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; padding: 2px 8px; border-radius: 4px;
+  background: var(--deck-2); color: var(--ink-2); }
+.qtext { margin: 6px 0 0; font-size: 16px; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; min-height: 3em; }
+.qpick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; min-width: 250px; }
+.qpick select { grid-column: 1 / -1; }
+.key { border: 0; cursor: pointer; border-radius: 9px; padding: 10px 14px; background: var(--deck-2); color: var(--ink);
+  font-weight: 600; font-size: 14.5px; box-shadow: 0 1px 0 rgba(255,255,255,.07) inset, 0 2px 0 #121310, 0 3px 6px rgba(0,0,0,.4);
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease), background .2s; }
+.key:hover { background: #363731; }
+.key:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 0 0 #121310; }
+.key:disabled { opacity: .45; cursor: default; }
+select.key { appearance: none; padding-right: 34px; font-weight: 500; color: var(--ink-2); text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23c3bfb3' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; }
+
+.pads { margin-top: 16px; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.pad { --c: var(--ink); position: relative; text-align: left; cursor: pointer; border: 0; border-radius: 12px; padding: 14px 14px 13px;
+  background: linear-gradient(#34352f, #2b2c27); color: var(--ink);
+  box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 3px 0 #11120f, 0 6px 12px rgba(0,0,0,.45);
+  transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
+.pad:active, .pad[aria-pressed="true"] { transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 0 0 #11120f, 0 2px 4px rgba(0,0,0,.4); }
+.pad .led { display: block; height: 6px; margin-right: 22px; border-radius: 3px; background: color-mix(in oklab, var(--c) 22%, #2a2b26); margin-bottom: 12px;
+  transition: background .2s, box-shadow .2s; }
+.pad[aria-pressed="true"] .led { background: var(--c); box-shadow: 0 0 12px color-mix(in oklab, var(--c) 55%, transparent); }
+.pad b { display: block; font-size: 18px; font-weight: 750; letter-spacing: -.01em; font-variation-settings: var(--cond); }
+.pad span { display: block; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; margin-top: 2px; }
+.pad .n { position: absolute; top: 10px; right: 12px; font-size: 11px; color: var(--ink-3); font-weight: 600; }
+
+.padline { display: none; margin: 10px 2px 0; font-size: 14px; color: var(--ink-2); }
+.transport { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.play { display: inline-flex; align-items: center; gap: 10px; border: 0; cursor: pointer; border-radius: 999px; padding: 12px 26px 12px 20px;
+  background: var(--ink); color: var(--body); font-weight: 750; font-size: 16px; letter-spacing: .01em;
+  box-shadow: 0 3px 0 #8f8b80, 0 6px 14px rgba(0,0,0,.45); transition: transform .12s var(--ease), box-shadow .12s var(--ease); }
+.play:active { transform: translateY(3px); box-shadow: 0 0 0 #8f8b80, 0 2px 4px rgba(0,0,0,.4); }
+.play svg { width: 16px; height: 16px; }
+.seg { display: inline-flex; background: var(--well); border-radius: 10px; padding: 3px; gap: 2px; border: 1px solid #0c0c0b; }
+.seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 7px; cursor: pointer; font-size: 13.5px;
+  font-weight: 600; color: var(--ink-3); display: inline-flex; align-items: center; gap: 7px; }
+.seg button[aria-pressed="true"] { background: var(--deck-2); color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset; }
+.seg svg { width: 16px; height: 16px; }
+.transport .spacer { flex: 1; }
+.clock { font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 9ch; text-align: right; }
+
+.screens { margin-top: 18px; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+.panel { padding: 16px 18px 18px; display: flex; flex-direction: column; min-width: 0; }
+.panel h2 { margin: 0 0 2px; font-size: 17px; font-weight: 700; font-variation-settings: var(--cond); letter-spacing: 0; }
+.panel .sub { margin: 0 0 12px; font-size: 14px; color: var(--ink-3); }
+.chat { flex: 1; min-height: 250px; max-height: 300px; overflow-y: auto; scrollbar-width: none; position: relative; display: flex;
+  flex-direction: column; }
+.chat::-webkit-scrollbar { display: none; }
+.chat.scrolled { -webkit-mask-image: linear-gradient(transparent, #000 48px); mask-image: linear-gradient(transparent, #000 48px); }
+.bubble { align-self: flex-end; max-width: 88%; background: #2b2c27; border-radius: 14px 14px 4px 14px; padding: 9px 13px;
+  font-size: 14.5px; color: var(--ink); margin-bottom: 12px; }
+.answer { font-size: 15px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer .caret { display: inline-block; width: 7px; height: 1em; vertical-align: -2px; background: var(--ink-2); margin-left: 2px;
+  animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.lock { display: inline-flex; gap: 6px; align-items: center; }
+.lock svg { width: 13px; height: 13px; }
+
+.track { position: relative; }
+.track svg { display: block; width: 100%; height: 150px; }
+.ruler { position: relative; height: 16px; font-size: 12px; color: var(--ink-3); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.ruler span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ruler span:first-child { transform: none; }
+.ruler span:last-child { transform: translateX(-100%); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); margin-top: 10px; }
+.legend i { display: inline-block; width: 4px; height: 12px; background: var(--c-active, var(--ink-3)); vertical-align: -1px; margin-right: 7px; border-radius: 1px; }
+
+.verdict { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 20px; align-items: center; min-height: 92px; }
+.verdict .say { font-size: 20px; font-weight: 700; font-variation-settings: var(--cond); letter-spacing: -.005em; }
+.verdict .say small { display: block; font-size: 14px; font-weight: 500; color: var(--ink-3); font-variation-settings: "wdth" 100; letter-spacing: 0; }
+.truth { text-align: right; font-size: 14px; color: var(--ink-3); }
+.truth b { display: flex; align-items: center; gap: 6px; justify-content: flex-end; color: var(--ink); font-size: 15px; }
+.truth svg { width: 16px; height: 16px; }
+.meter { grid-column: 1 / -1; position: relative; height: 26px; margin-top: 4px; }
+.meter .bar { position: absolute; inset: 10px 0 auto; height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, #8a867c 0 30%, #34352f 30% 70%, #8a867c 70% 100%); }
+.meter .needle { position: absolute; top: 2px; width: 3px; height: 22px; background: var(--ink); border-radius: 2px; left: 50%;
+  transform: translateX(-50%); transition: left .9s var(--ease), opacity .3s; box-shadow: 0 0 0 3px var(--well); }
+.meter-labels { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
+.verdict.wait .needle { opacity: 0; }
+
+.memory { margin-top: 18px; padding: 14px 18px 8px; }
+.memory header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+.memory h2 { margin: 0; font-size: 17px; font-weight: 700; font-variation-settings: var(--cond); }
+.memory header p { margin: 0; font-size: 14px; color: var(--ink-3); flex: 1; }
+.linkbtn { border: 0; background: none; color: var(--ink-3); cursor: pointer; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
+.linkbtn:hover { color: var(--ink); }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: grid; grid-template-columns: 140px 124px minmax(0, 1fr) 136px; gap: 14px; align-items: center;
+  padding: 7px 0; border-top: 1px solid #22231f; animation: rowin .5s var(--ease); }
+.rows li:first-child { border-top: 0; }
+@keyframes rowin { from { opacity: 0; transform: translateY(-6px); } }
+.rows .who { display: flex; align-items: center; gap: 9px; font-size: 14.5px; font-weight: 650; min-width: 0; }
+.rows .who i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.rows .topic { font-size: 13px; color: var(--ink-2); }
+.rows svg.mini { width: 100%; height: 30px; display: block; }
+.rows .g { font-size: 13.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.rows .g svg { width: 15px; height: 15px; flex: none; }
+.empty { padding: 14px 0 12px; font-size: 14px; color: var(--ink-3); }
+
+/* ---------- manual (light) ---------- */
+.manual { background: var(--paper); color: var(--paper-ink); padding: 88px 0 96px; }
+.manual section { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 56px; padding: 0 0 72px; }
+.manual section + section { border-top: 1px solid var(--paper-rule); padding-top: 56px; }
+.manual h2 { margin: 0; font-size: clamp(28px, 3vw, 38px); line-height: 1.05; letter-spacing: -.02em; font-weight: 780;
+  font-variation-settings: "wdth" 80; text-wrap: balance; }
+.manual .body { max-width: 68ch; }
+.manual p { margin: 0 0 1em; color: var(--paper-ink-2); }
+.manual p strong { color: var(--paper-ink); font-weight: 650; }
+.manual .aside { font-size: 15px; }
+
+.figure { margin: 26px 0 30px; background: var(--body); border-radius: 14px; padding: 16px 18px 12px; color: var(--ink); }
+.figure .frow { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; padding: 6px 0; }
+.figure .frow span { font-size: 13.5px; color: var(--ink-2); line-height: 1.25; }
+.figure .frow span b { display: block; color: var(--ink); font-size: 14px; }
+.figure svg { width: 100%; height: 56px; display: block; }
+.figure .fruler { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; font-size: 12px; color: var(--ink-3); padding-top: 4px; }
+.figure .fruler div { display: flex; justify-content: space-between; }
+.figcap { font-size: 13.5px; color: var(--paper-ink-2); margin: -16px 0 22px; }
+
+.rack { list-style: none; padding: 0; margin: 8px 0 0; }
+.rack li { display: grid; grid-template-columns: 170px minmax(0, 1fr) 230px; gap: 22px; padding: 18px 0; border-top: 1px solid var(--paper-rule); }
+.rack li:last-child { border-bottom: 1px solid var(--paper-rule); }
+.rack .name { display: flex; gap: 10px; align-items: baseline; font-weight: 750; font-size: 19px; font-variation-settings: var(--cond); }
+.rack .name i { width: 11px; height: 11px; border-radius: 3px; background: var(--c); flex: none; transform: translateY(1px); }
+.rack .what { font-size: 15.5px; color: var(--paper-ink-2); }
+.rack .what b { display: block; color: var(--paper-ink); font-weight: 650; margin-bottom: 2px; }
+.rack .sees { display: block; margin-top: 6px; font-size: 14px; }
+.score { font-size: 14px; color: var(--paper-ink-2); }
+.score .big { font-size: 30px; font-weight: 780; color: var(--paper-ink); font-variation-settings: var(--cond); line-height: 1; letter-spacing: -.01em; }
+.gauge { position: relative; height: 8px; border-radius: 4px; background: #d6d9d3; margin: 10px 0 6px; }
+.gauge i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--c); }
+.gauge::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--paper-ink); }
+.rack-note { font-size: 14.5px; margin-top: 16px; }
+
+.twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 8px 0 24px; }
+.twocol h3 { margin: 0 0 6px; font-size: 18px; font-variation-settings: var(--cond); font-weight: 720; }
+.twocol p { font-size: 15.5px; }
+.cost { display: grid; grid-template-columns: 140px minmax(0, 1fr) 64px; gap: 6px 14px; align-items: center; font-size: 14.5px; margin: 10px 0 22px; }
+.cost .b { height: 14px; border-radius: 3px; background: var(--c); }
+.cost .v { font-variant-numeric: tabular-nums; color: var(--paper-ink); font-weight: 600; }
+
+.fine ul { margin: 0; padding: 0 0 0 1.1em; color: var(--paper-ink-2); }
+.fine li { margin: 0 0 .7em; }
+.fine li::marker { color: var(--paper-ink-2); }
+
+footer { background: var(--paper); color: var(--paper-ink-2); border-top: 1px solid var(--paper-rule); padding: 28px 0 40px; font-size: 14px; }
+footer .wrap { display: flex; gap: 24px; flex-wrap: wrap; justify-content: space-between; }
+footer b { color: var(--paper-ink); font-weight: 650; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 960px) {
+  .intro { grid-template-columns: 1fr; gap: 18px; padding-top: 44px; }
+  .pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .screens { grid-template-columns: 1fr; }
+  .chat { min-height: 180px; max-height: 220px; }
+  .manual section { grid-template-columns: 1fr; gap: 18px; }
+  .rack li { grid-template-columns: 1fr; gap: 8px; }
+  .rows li { grid-template-columns: 120px minmax(0, 1fr) 110px; }
+  .rows .topic { display: none; }
+}
+@media (max-width: 620px) {
+  .wrap { width: calc(100% - 24px); }
+  .top nav { display: none; }
+  .deck { padding: 14px; border-radius: 18px; }
+  .qbar { grid-template-columns: 1fr; }
+  .qpick { min-width: 0; }
+  .pads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .pad:last-child { grid-column: 1 / -1; }
+  .memory header { flex-wrap: wrap; }
+  .memory header p { order: 3; flex-basis: 100%; }
+  .pad span { display: none; }
+  .padline { display: block; }
+  .pad b { font-size: 16px; }
+  .transport .spacer { display: none; }
+  .rows li { grid-template-columns: 104px minmax(0, 1fr); gap: 4px 10px; }
+  .rows .who { font-size: 13.5px; }
+  .rows .g { grid-column: 1 / -1; }
+  .twocol { grid-template-columns: 1fr; }
+  .cost { grid-template-columns: 110px minmax(0, 1fr) 56px; }
+  .figure .frow { grid-template-columns: 1fr; gap: 4px; }
+}
+</style>
+</head>
+<body>
+<!--
+THESIS: The leak is a rhythm, so the page is a step sequencer: real packet captures play as lit pads on a time grid, and the defense is literally putting the pattern on the beat. Refuses the hacker-terminal and the paper-website layouts.
+OWN-WORLD: Graphite drum-machine deck (#1c1d1a/#262722), recessed black screens, raised key caps with a 3px travel, one LED colour per defense (orange-red, amber, lime, cyan, warm white). Archivo, condensed for panel lettering. Below, the machine's manual: cool grey paper, same colour coding.
+STORY: Visitor watches a medical answer's packets land unevenly, sees the eavesdropper guess medical, switches to Sealed, sees identical pads and a coin-flip guess, then reads why and what it costs.
+FIRST VIEWPORT: Two-line headline left, lede right, then the deck: question screen, five defense pads, Play key, and the you/eavesdropper screens already playing the medical example.
+FORM: Drum machine / step sequencer, candidate 7 of 7, seed key 2e291021 (degraded roll).
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#try" aria-label="Metronome, back to the demo">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="#262722" stroke="#4a4b43"/>
+        <rect x="5.5" y="8" width="2" height="10" rx="1" fill="#ff6b3d"/><rect x="10" y="8" width="2" height="10" rx="1" fill="#ffb524"/>
+        <rect x="14.5" y="8" width="2" height="10" rx="1" fill="#c9df45"/><rect x="19" y="8" width="2" height="10" rx="1" fill="#ece8de"/></svg>
+      Metronome
+    </a>
+    <nav aria-label="Sections">
+      <a href="#watched">What you watched</a><a href="#why">Why it leaks</a><a href="#settings">The five settings</a><a href="#fine">Fine print</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap" id="try">
+  <div class="intro">
+    <h1>Encryption hides what a chatbot says. <em>Not when it says it.</em></h1>
+    <p class="lede">Chatbots stream their answers in small encrypted pieces. We found that someone on your network can
+      usually guess from the <strong>timing</strong> of those pieces alone whether you asked a medical question,
+      about 4 times in 5 in our tests. Watch it happen with real recorded traffic, then try our fix,
+      <strong>Metronome</strong>.</p>
+  </div>
+
+  <div class="deck" role="region" aria-label="Demo">
+    <div class="deck-row qbar">
+      <div class="screen qscreen">
+        <div class="silk">Question <span class="tag" id="qtag">Medical</span></div>
+        <p class="qtext" id="qtext"></p>
+      </div>
+      <div class="qpick">
+        <button class="key" id="pickMed" type="button">Medical question</button>
+        <button class="key" id="pickEve" type="button">Everyday question</button>
+        <select class="key" id="qselect" aria-label="Choose any of the 77 questions"></select>
+      </div>
+    </div>
+
+    <div class="deck-row pads" id="pads" role="group" aria-label="How the server sends the answer"></div>
+
+    <p class="padline" id="padline" aria-live="polite"></p>
+    <div class="transport">
+      <button class="play" id="play" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playIcon" d="M3.5 2.2v11.6L13.5 8z" fill="currentColor"/></svg><span id="playLabel">Play answer</span></button>
+      <div class="seg" role="group" aria-label="Playback speed">
+        <button type="button" data-speed="1" aria-pressed="true">Real speed</button>
+        <button type="button" data-speed="3" aria-pressed="false">3× faster</button>
+      </div>
+      <div class="seg" role="group" aria-label="Sound">
+        <button type="button" id="sound" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6v4h2.5l3.5 3V3L5 6z"/><path id="waves" d="M11 5.5c.9.7 1.4 1.6 1.4 2.5s-.5 1.8-1.4 2.5M12.8 3.6c1.5 1.1 2.3 2.7 2.3 4.4s-.8 3.3-2.3 4.4" opacity=".35"/></svg><span id="soundLabel">Sound off</span></button>
+      </div>
+      <button class="key" id="allFive" type="button">Compare all five</button>
+      <span class="spacer"></span>
+      <span class="clock" id="clock" aria-live="off">0.0 s</span>
+    </div>
+
+    <div class="deck-row screens">
+      <div class="screen panel">
+        <h2>What you see</h2>
+        <p class="sub">The chatbot's answer, arriving piece by piece.</p>
+        <div class="chat"><div class="bubble" id="bubble"></div><div class="answer" id="answer"></div></div>
+      </div>
+      <div class="screen panel">
+        <h2>What the eavesdropper sees</h2>
+        <p class="sub lock"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></svg>Only locked packets: when each one arrived and how big it was.</p>
+        <div class="track">
+          <svg id="trackSvg" viewBox="0 0 1000 150" preserveAspectRatio="none" role="img" aria-label="Packet timeline"></svg>
+          <div class="ruler" aria-hidden="true"><span style="left:0">0 s</span><span style="left:20%">4</span><span style="left:40%">8</span><span style="left:60%">12</span><span style="left:80%">16</span><span style="left:100%">20 s</span></div>
+          <div class="legend"><span><i></i>one bar = one encrypted packet; taller = more bytes</span></div>
+        </div>
+        <div class="verdict wait" id="verdict" aria-live="polite">
+          <div class="say" id="say">Listening…<small>The guess appears when the answer ends.</small></div>
+          <div class="truth" id="truth"></div>
+          <div class="meter" aria-hidden="true"><div class="bar"></div><div class="needle" id="needle"></div></div>
+          <div class="meter-labels" aria-hidden="true"><span>Sure it's everyday</span><span>Can't tell</span><span>Sure it's medical</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen memory">
+      <header><h2>Pattern memory</h2><p>Each answer you play is kept here, so you can compare rhythms side by side.</p>
+        <button class="linkbtn" id="clear" type="button">Clear</button></header>
+      <ol class="rows" id="rows"></ol>
+      <div class="empty" id="empty">Play an answer, or press “Compare all five” to see this question sent five ways.</div>
+    </div>
+  </div>
+</div>
+
+<div class="manual">
+  <div class="wrap">
+    <section id="watched">
+      <h2>What you just watched</h2>
+      <div class="body">
+        <p>When you ask a chatbot something, the answer does not arrive in one piece. It streams to your screen a few
+          words at a time, and each piece travels across the internet as an encrypted packet. Encryption scrambles the
+          words, but anyone on the same network, such as a café's Wi-Fi or your internet provider, can still see
+          <strong>when each packet arrives and how big it is</strong>.</p>
+        <p>The right-hand screen shows exactly that view and nothing more. The eavesdropper in this demo never sees the
+          question or the answer. It learned what medical and everyday answers “sound like” from other recorded
+          conversations, and it guesses from the rhythm alone. It only commits to a guess when it is at least 70%
+          sure; otherwise it says it can't tell.</p>
+      </div>
+    </section>
+
+    <section id="why">
+      <h2>Why the rhythm gives the topic away</h2>
+      <div class="body">
+        <p>The chatbot here runs SDAR-1.7B, a <strong>diffusion language model</strong>. Instead of writing one word
+          per step like most chatbots, it fills in several words at once when it is confident and one at a time when it
+          is not. Predictable text, like a list or a stock phrase, comes out in quick bursts. Careful, specific text
+          comes out slowly. So the <strong>speed</strong> of the answer depends on <strong>what the answer
+          says</strong>.</p>
+        <div class="figure" id="fig"></div>
+        <p class="figcap">Two real answers sent with no defense, as the eavesdropper sees them. They differ in how fast the
+          packets come, how big they are and how long the answer runs, even though every word is encrypted.</p>
+        <p>Medical questions tend to get a particular kind of answer, such as cautious and personal advice, and that
+          kind of answer has its own pace. Part of the signal comes from the style of the question rather than the
+          topic itself: when we compared medical questions with everyday questions written in the same personal style,
+          the leak got smaller but did not go away. Faster chatbots that adapt their pace in other ways, such as
+          speculative decoding, leak about as much.</p>
+      </div>
+    </section>
+
+    <section id="settings">
+      <h2>Five ways to send the same answer</h2>
+      <div class="body">
+        <p>Each setting on the machine is a different way for the server to send the answer. The score is how often
+          the eavesdropper's best guess pointed the right way on 77 questions it had never seen, counting its lean
+          even when it said it couldn't tell. A coin flip scores 50%.</p>
+        <ol class="rack" id="rack"></ol>
+        <p class="rack-note">Beat and Bounded hide the rhythm, but the answer's length still slips through. One answer
+          rarely gives that away, yet over a conversation it adds up: on a real Wi-Fi network, after ten answers the
+          eavesdropper was nearly always right with Beat and Bounded, while Sealed stayed within chance. Beat and
+          Bounded differ here by less than 77 questions can measure (about ±11 points).</p>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2>How Metronome seals it</h2>
+      <div class="body">
+        <div class="twocol">
+          <div><h3>A model that keeps time</h3><p>We make the model do the same amount of work for every chunk of the
+            answer, so its pace no longer depends on the words. Answer quality stays the same: 83% on grade-school math
+            and 48% on coding problems, with or without it.</p></div>
+          <div><h3>A sender on a fixed beat</h3><p>The server sends one same-size packet on every beat, whether or not
+            new words are ready. If the model runs late, the words are delayed, never the packets. With Sealed, every
+            answer sends the same packets at the same times.</p></div>
+        </div>
+        <p><strong>The cost is time.</strong> Under Sealed every answer takes as long as the longest one:</p>
+        <div class="cost" id="cost"></div>
+        <p>Serving many people at once wins most of it back. When 8 users share one beat, Sealed serves 3.4 times as
+          many questions per minute as sealing one person at a time, and with 16 users 5.5 times, while the
+          eavesdropper still scores a coin flip.</p>
+      </div>
+    </section>
+
+    <section id="fine" class="fine">
+      <h2>Fine print</h2>
+      <div class="body">
+        <ul>
+          <li><strong>This page replays real recordings; it does not run the model.</strong> Every packet time, every
+            word and every guess was recorded on November 28–29, 2026, through our live demo: SDAR-1.7B-Chat on an Apple
+            M3 laptop, sending over encrypted HTTPS through a relay that logged only packet times and sizes. Playback
+            uses the original timing.</li>
+          <li>The eavesdropper is a gradient-boosting classifier trained on other recorded answers. None of the 77
+            questions here were in its training data.</li>
+          <li>With 77 questions, the scores above are rough (about ±11 points). The paper uses 160 questions per
+            setting, statistical tests against chance, a second laptop over real Wi-Fi, and up to 16 users at once. There,
+            on a 0-to-1 score where 0.5 is a coin flip, the eavesdropper scored 0.93 with no defense, 0.90 with
+            padding and 0.52 with Sealed.</li>
+          <li>Medical questions come from HealthCareMagic, a public set of anonymized patient questions; everyday
+            questions come from Databricks Dolly. Answers are the model's own and are not medical advice.</li>
+          <li>Limits: one laptop type, answers capped at 256 tokens, and a defense tested on two models.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><b>Unmasked: Timing Side Channels in Diffusion Language Models, and How to Seal Them</b></span>
+    <span>CS 2420, Harvard University, Fall 2026 · Team 14</span>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const D = window.DEMO, Q = new Map(D.questions.map(q => [q.id, q]));
+  const APPS = ["open", "padded", "beat", "bounded", "sealed"];
+  const INFO = {
+    open:    { name: "No defense", line: "Sends each piece the moment it's ready.", sees: "Rhythm, packet sizes and length." },
+    padded:  { name: "Padding", line: "Every packet the same size. The industry's fix.", sees: "Rhythm and length." },
+    beat:    { name: "Beat", line: "One packet per beat; stops when the answer ends.", sees: "Only the answer's length." },
+    bounded: { name: "Bounded", line: "Like Beat, but keeps going to one of three fixed lengths.", sees: "Which of three lengths." },
+    sealed:  { name: "Sealed", line: "Same packets, same times, every answer.", sees: "Nothing that depends on the question, in our tests." },
+  };
+  const W = 1000, T = 20, H = 150, MINI = 30;
+  const $ = id => document.getElementById(id);
+  const css = getComputedStyle(document.documentElement);
+  const color = a => css.getPropertyValue("--c-" + a).trim();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NS = "http://www.w3.org/2000/svg";
+  const ICON = {
+    yes: '<svg viewBox="0 0 16 16" fill="none" stroke="#c9df45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+    no: '<svg viewBox="0 0 16 16" fill="none" stroke="#ff6b3d" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+    meh: '<svg viewBox="0 0 16 16" fill="none" stroke="#9a968b" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9"/></svg>',
+  };
+
+  let state = { qid: "medical-108", app: "open", speed: 1, sound: false };
+  let raf = 0, playing = false, audio = null;
+
+  // ---------- question controls ----------
+  const sel = $("qselect");
+  for (const [label, grp] of [["Medical questions", "medical"], ["Everyday questions", "everyday"]]) {
+    const og = document.createElement("optgroup"); og.label = label;
+    D.questions.filter(q => q.group === grp).forEach(q => {
+      const o = document.createElement("option"); o.value = q.id;
+      o.textContent = q.q.length > 70 ? q.q.slice(0, 68).trim() + "…" : q.q; og.append(o);
+    });
+    sel.append(og);
+  }
+  sel.addEventListener("change", () => setQuestion(sel.value, true));
+  const pickRandom = grp => {
+    const pool = D.questions.filter(q => q.group === grp && q.id !== state.qid);
+    setQuestion(pool[Math.floor(Math.random() * pool.length)].id, true);
+  };
+  $("pickMed").addEventListener("click", () => pickRandom("medical"));
+  $("pickEve").addEventListener("click", () => pickRandom("everyday"));
+
+  function setQuestion(id, autoplay) {
+    stop(); state.qid = id; const q = Q.get(id); sel.value = id;
+    $("qtext").textContent = q.q;
+    $("qtag").textContent = q.group === "medical" ? "Medical" : "Everyday";
+    resetScreens(); if (autoplay) play();
+  }
+
+  // ---------- defense pads ----------
+  APPS.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pad"; b.dataset.app = a; b.style.setProperty("--c", color(a));
+    b.setAttribute("aria-pressed", a === state.app);
+    b.innerHTML = `<span class="led"></span><span class="n">${i + 1}</span><b>${INFO[a].name}</b><span>${INFO[a].line}</span>`;
+    b.addEventListener("click", () => setApp(a, true));
+    $("pads").append(b);
+  });
+  function setApp(a, autoplay) {
+    stop(); state.app = a;
+    document.querySelectorAll(".pad").forEach(p => p.setAttribute("aria-pressed", p.dataset.app === a));
+    $("padline").innerHTML = `<b>${INFO[a].name}:</b> ${INFO[a].line}`;
+    document.querySelector(".track").style.setProperty("--c-active", color(a));
+    resetScreens(); if (autoplay) play();
+  }
+
+  // ---------- transport ----------
+  document.querySelectorAll("[data-speed]").forEach(b => b.addEventListener("click", () => {
+    state.speed = +b.dataset.speed;
+    document.querySelectorAll("[data-speed]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  }));
+  $("sound").addEventListener("click", () => {
+    state.sound = !state.sound;
+    if (state.sound && !audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio && audio.state === "suspended") audio.resume();
+    $("sound").setAttribute("aria-pressed", state.sound);
+    $("soundLabel").textContent = state.sound ? "Sound on" : "Sound off";
+    $("waves").setAttribute("opacity", state.sound ? "1" : ".35");
+  });
+  $("play").addEventListener("click", () => (playing ? stop() : play()));
+  $("allFive").addEventListener("click", () => { stop(); APPS.slice().reverse().forEach(a => remember(state.qid, a)); });
+  $("clear").addEventListener("click", () => { $("rows").innerHTML = ""; $("empty").hidden = false; });
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("select") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = +e.key; if (n >= 1 && n <= 5) setApp(APPS[n - 1], true);
+  });
+
+  function tick(size, app) {
+    if (!state.sound || !audio) return;
+    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.type = "triangle"; o.frequency.value = app === "open" ? 900 + Math.min(size, 140) * 6 : 1250;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.07);
+  }
+
+  // ---------- drawing ----------
+  let span = T;
+  const x = t => (Math.min(t, span) / span) * W;
+  const hgt = (b, max) => Math.max(0.16, Math.min(b, 300) / 300) * max;
+  function grid(svg, h) {
+    for (let s = 0; s <= T; s += 0.5) {
+      const l = document.createElementNS(NS, "line");
+      l.setAttribute("x1", x(s)); l.setAttribute("x2", x(s)); l.setAttribute("y1", 0); l.setAttribute("y2", h);
+      l.setAttribute("stroke", s % 4 === 0 ? "#34352f" : "#1f201c"); l.setAttribute("stroke-width", s % 4 === 0 ? 2 : 1);
+      l.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(l);
+    }
+  }
+  function bar(svg, t, b, h, c, w) {
+    const r = document.createElementNS(NS, "rect"), bh = hgt(b, h - 6);
+    r.setAttribute("x", x(t) - w / 2); r.setAttribute("width", w); r.setAttribute("y", h - bh); r.setAttribute("height", bh);
+    r.setAttribute("rx", 1.5); r.setAttribute("fill", c); svg.append(r); return r;
+  }
+  const trackSvg = $("trackSvg");
+  let head;
+  function resetScreens() {
+    const q = Q.get(state.qid);
+    $("bubble").textContent = q.q; $("answer").innerHTML = ""; $("clock").textContent = "0.0 s";
+    trackSvg.innerHTML = ""; grid(trackSvg, H);
+    head = document.createElementNS(NS, "line");
+    head.setAttribute("y1", 0); head.setAttribute("y2", H); head.setAttribute("stroke", "#f1eee6");
+    head.setAttribute("stroke-opacity", ".55"); head.setAttribute("vector-effect", "non-scaling-stroke");
+    head.setAttribute("x1", 0); head.setAttribute("x2", 0); trackSvg.append(head);
+    const v = $("verdict"); v.classList.add("wait");
+    $("say").innerHTML = "Listening…<small>The guess appears when the answer ends.</small>"; $("truth").innerHTML = "";
+    $("needle").style.left = "50%";
+    setPlayUI(false);
+  }
+  function setPlayUI(on) {
+    playing = on;
+    $("playLabel").textContent = on ? "Stop" : "Play answer";
+    $("playIcon").setAttribute("d", on ? "M3.5 3h9v10h-9z" : "M3.5 2.2v11.6L13.5 8z");
+  }
+  function guessText(run) {
+    const pct = Math.round(Math.max(run.p, 1 - run.p) * 100);
+    if (run.g === "unsure") return { say: "Can't tell", small: `Leans ${run.p >= .5 ? "medical" : "everyday"} at only ${pct}%, too close to a coin flip.` };
+    return { say: `Guess: ${run.g}`, small: `${pct}% sure, from timing and sizes alone.` };
+  }
+  function correctness(q, run) {
+    if (run.g === "unsure") return "meh";
+    return run.g === q.group ? "yes" : "no";
+  }
+  function showVerdict(q, run) {
+    const g = guessText(run), c = correctness(q, run);
+    $("verdict").classList.remove("wait");
+    const nudge = state.app === "open" && c === "yes" ? " Now press <b>Sealed</b> (key 5) to send the same answer on a fixed beat." : "";
+    $("say").innerHTML = `${g.say}<small>${g.small}${nudge}</small>`;
+    const res = c === "yes" ? "Eavesdropper was right" : c === "no" ? "Eavesdropper was wrong" : "No guess made";
+    $("truth").innerHTML = `Actually ${q.group}<b>${ICON[c]}${res}</b>`;
+    $("needle").style.left = (run.p * 100).toFixed(1) + "%";
+  }
+
+  function play() {
+    stop(); resetScreens();
+    const q = Q.get(state.qid), run = q.runs[state.app], c = color(state.app);
+    const pk = run.pk.slice(1), tx = run.tx, end = run.pk[run.pk.length - 1][0];
+    if (reduce) { pk.forEach(([t, b]) => bar(trackSvg, t, b, H, c, 7)); $("answer").textContent = tx.map(s => s[1]).join("");
+      head.setAttribute("x1", x(end)); head.setAttribute("x2", x(end)); $("clock").textContent = end.toFixed(1) + " s";
+      showVerdict(q, run); remember(state.qid, state.app); return; }
+    setPlayUI(true);
+    const chat = document.querySelector(".chat"), answer = $("answer"), textNode = document.createTextNode(""), caret = document.createElement("span");
+    caret.className = "caret"; answer.append(textNode, caret);
+    let ip = 0, it = 0, last = performance.now(), el = 0, app = state.app, qid = state.qid;
+    const step = now => {
+      el += (now - last) / 1000 * state.speed; last = now;
+      while (ip < pk.length && pk[ip][0] <= el) { const r = bar(trackSvg, pk[ip][0], pk[ip][1], H, c, 7);
+        r.animate([{ opacity: 0.2, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.16,1,.3,1)" });
+        tick(pk[ip][1], app); ip++; }
+      let grew = false;
+      while (it < tx.length && tx[it][0] <= el) { textNode.data += tx[it][1]; it++; grew = true; }
+      if (grew) { chat.scrollTop = chat.scrollHeight; chat.classList.toggle("scrolled", chat.scrollTop > 0); }
+      head.setAttribute("x1", x(el)); head.setAttribute("x2", x(el));
+      $("clock").textContent = Math.min(el, end).toFixed(1) + " s";
+      if (el >= end + 0.25) { caret.remove(); setPlayUI(false); raf = 0; showVerdict(q, run); remember(qid, app); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (playing) setPlayUI(false); }
+
+  // ---------- pattern memory ----------
+  function miniTrack(run, app, h = MINI, scale = T) {
+    const keep = span; span = scale;
+    const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", `0 0 ${W} ${h}`); s.setAttribute("preserveAspectRatio", "none");
+    s.setAttribute("class", "mini"); s.setAttribute("aria-hidden", "true");
+    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", W); bg.setAttribute("height", h); bg.setAttribute("fill", "#11120f"); s.append(bg);
+    run.pk.slice(1).forEach(([t, b]) => bar(s, t, b, h, color(app), scale < T ? 7 : 5)); span = keep; return s;
+  }
+  function remember(qid, app) {
+    const q = Q.get(qid), run = q.runs[app], li = document.createElement("li"), c = correctness(q, run);
+    li.style.setProperty("--c", color(app));
+    const g = run.g === "unsure" ? "Can't tell" : `Guessed ${run.g}`;
+    li.innerHTML = `<span class="who"><i></i>${INFO[app].name}</span><span class="topic">${q.group === "medical" ? "Medical" : "Everyday"} question</span><span class="tr"></span><span class="g">${ICON[c]}${g}</span>`;
+    li.querySelector(".tr").append(miniTrack(run, app));
+    li.setAttribute("aria-label", `${INFO[app].name}, ${q.group} question: ${g}`);
+    const rows = $("rows"); rows.prepend(li); $("empty").hidden = true;
+    while (rows.children.length > 10) rows.lastChild.remove();
+  }
+
+  // ---------- manual figures ----------
+  const fig = $("fig");
+  [["medical-108", "Medical", "a very high blood-pressure reading"], ["benign-33", "Everyday", "sources of vegetarian protein"]].forEach(([id, lab, what]) => {
+    const row = document.createElement("div"); row.className = "frow";
+    row.innerHTML = `<span><b>${lab}</b>${what}</span>`; row.append(miniTrack(Q.get(id).runs.open, "open", 56, 8)); fig.append(row);
+  });
+  fig.insertAdjacentHTML("beforeend", '<div class="fruler" aria-hidden="true"><span></span><div><span>0 s</span><span>2</span><span>4</span><span>6</span><span>8 s</span></div></div>');
+  const rack = $("rack"), dk = a => css.getPropertyValue("--d-" + a).trim();
+  APPS.forEach(a => {
+    const s = D.summary[a], li = document.createElement("li"); li.style.setProperty("--c", dk(a));
+    li.innerHTML = `<div class="name"><i></i>${INFO[a].name}</div>
+      <div class="what"><b>${INFO[a].line}</b><span class="sees">Eavesdropper still sees: ${INFO[a].sees.toLowerCase()}</span></div>
+      <div class="score"><span class="big">${s.right}%</span> right
+        <div class="gauge" role="img" aria-label="${s.right}% right; a coin flip is 50%"><i style="width:${s.right}%"></i></div>
+        Answer takes ${s.time.toFixed(1)} s (median)</div>`;
+    rack.append(li);
+  });
+  const cost = $("cost"), tmax = Math.max(...APPS.map(a => D.summary[a].time));
+  APPS.forEach(a => {
+    const s = D.summary[a];
+    cost.insertAdjacentHTML("beforeend", `<span>${INFO[a].name}</span><span class="b" style="--c:${dk(a)};width:${(s.time / tmax * 100).toFixed(1)}%"></span><span class="v">${s.time.toFixed(1)} s</span>`);
+  });
+
+  // ---------- start ----------
+  setApp(state.app, false);
+  setQuestion(state.qid, false);
+  const deck = document.querySelector(".deck");
+  if (deck.getBoundingClientRect().top < innerHeight * .8) setTimeout(play, 600);
+  else { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setTimeout(play, 400); } }, { threshold: .15 }); io.observe(deck); }
+})();
+</script>
+</body>
+</html>

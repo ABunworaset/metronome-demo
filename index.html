@@ -209,6 +209,42 @@ select.key { appearance: none; padding-right: 34px; font-weight: 500; color: var
 .cost .b { height: 14px; border-radius: 3px; background: var(--c); }
 .cost .v { font-variant-numeric: tabular-nums; color: var(--paper-ink); font-weight: 600; }
 
+.tradebox { margin: 26px 0 26px; }
+.tradectl { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.tradectl .lbl { font-size: 14px; font-weight: 650; color: var(--paper-ink); }
+.tseg { display: inline-flex; background: #d9dcd6; border-radius: 10px; padding: 3px; gap: 2px; }
+.tseg button { border: 0; background: none; border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 650;
+  color: var(--paper-ink-2); cursor: pointer; transition: background .2s var(--ease), color .2s var(--ease); }
+.tseg button:hover { color: var(--paper-ink); }
+.tseg button[aria-pressed="true"] { background: var(--paper-ink); color: var(--paper); }
+.tseg button:focus-visible { outline: 2px solid var(--paper-ink); outline-offset: 2px; }
+.tlegend { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--paper-ink-2); }
+.tlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+.tlegend .ghost i { background: none; box-shadow: inset 0 0 0 1.5px var(--paper-ink-2); }
+.tchart { position: relative; }
+.tchart svg { display: block; width: 100%; overflow: visible; font-family: inherit; }
+.tchart .ax { font-size: 12px; fill: var(--paper-ink-2); font-variant-numeric: tabular-nums; }
+.tchart .axt { font-size: 12.5px; fill: var(--paper-ink); font-weight: 650; }
+.tchart .lab { font-size: 13px; font-weight: 700; fill: var(--paper-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.tchart .pt { transition: opacity .35s var(--ease); }
+.tchart .pt circle.dot { transition: r .35s var(--ease), fill .35s var(--ease); }
+.tchart .pt.off { opacity: .5; }
+.tchart .trail { transition: opacity .35s var(--ease); }
+.tchart .hit { fill: transparent; cursor: pointer; }
+.tchart .hit:focus { outline: none; }
+.tchart .hit:focus-visible + circle.dot { stroke: var(--paper-ink); stroke-width: 3px; }
+.ttip { position: absolute; pointer-events: none; background: var(--body); color: var(--ink); border-radius: 8px; padding: 8px 10px;
+  font-size: 13px; line-height: 1.35; white-space: nowrap; transform: translate(-50%, calc(-100% - 12px)); opacity: 0; transition: opacity .15s; z-index: 2; }
+.ttip b { display: block; font-size: 13.5px; }
+.ttip span { color: var(--ink-2); }
+.ttip.on { opacity: 1; }
+.tcap { font-size: 15px; margin: 12px 0 0; min-height: 3em; }
+.tnums summary { cursor: pointer; font-size: 14.5px; font-weight: 650; color: var(--paper-ink); }
+.tnums table { border-collapse: collapse; margin-top: 12px; font-size: 14px; width: 100%; font-variant-numeric: tabular-nums; }
+.tnums th, .tnums td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--paper-rule); color: var(--paper-ink-2); }
+.tnums th { color: var(--paper-ink); font-weight: 650; }
+.tnums td small { color: var(--paper-ink-2); }
+
 .fine ul { margin: 0; padding: 0 0 0 1.1em; color: var(--paper-ink-2); }
 .fine li { margin: 0 0 .7em; }
 .fine li::marker { color: var(--paper-ink-2); }
@@ -276,7 +312,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       Metronome
     </a>
     <nav aria-label="Sections">
-      <a href="#watched">What you watched</a><a href="#why">Why it leaks</a><a href="#settings">The five settings</a><a href="#fine">Fine print</a>
+      <a href="#watched">What you watched</a><a href="#why">Why it leaks</a><a href="#settings">The five settings</a><a href="#tradeoff">The tradeoff</a><a href="#fine">Fine print</a>
     </nav>
   </div>
 </header>
@@ -417,9 +453,37 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
         </div>
         <p><strong>The cost is time.</strong> Under Sealed every answer takes as long as the longest one:</p>
         <div class="cost" id="cost"></div>
-        <p>Serving many people at once wins most of it back. When 8 users share one beat, Sealed serves 3.4 times as
-          many questions per minute as sealing one person at a time, and with 16 users 5.5 times, while the
-          eavesdropper still scores a coin flip.</p>
+      </div>
+    </section>
+
+    <section id="tradeoff">
+      <h2>The tradeoff: privacy costs speed</h2>
+      <div class="body">
+        <p>Every setting is a trade. Moving toward Sealed pushes the eavesdropper's score down toward a coin flip, but
+          each answer takes longer, so the server gets through fewer questions a minute. The chart puts both on one
+          picture, using the full experiment from our paper (160 questions per point).</p>
+        <p><strong>How to read it:</strong> higher means easier to spy on, further right means more questions answered
+          per minute. The grey band is what pure luck can score. The goal is the bottom right: private and fast.</p>
+        <div class="tradebox">
+          <div class="tradectl">
+            <span class="lbl" id="tseglbl">People sharing one beat</span>
+            <div class="tseg" id="tseg" role="group" aria-labelledby="tseglbl">
+              <button type="button" data-u="1" aria-pressed="true">1 person</button>
+              <button type="button" data-u="8" aria-pressed="false">8 people</button>
+              <button type="button" data-u="16" aria-pressed="false">16 people</button>
+            </div>
+          </div>
+          <ul class="tlegend" id="tlegend" aria-hidden="true"></ul>
+          <div class="tchart" id="tchart"></div>
+          <p class="tcap" id="tcap" aria-live="polite"></p>
+        </div>
+        <p>Sharing is what makes Sealed affordable. The server works on many people's answers together on the same
+          beat, so the extra time Sealed adds is spread across everyone instead of being paid one person at a time.
+          With eight people, Sealed already answers more questions a minute than one person got with no defense at all.</p>
+        <details class="tnums">
+          <summary>The numbers behind the chart</summary>
+          <table id="ttable"></table>
+        </details>
       </div>
     </section>
 
@@ -440,6 +504,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
             setting, statistical tests against chance, a second laptop over real Wi-Fi, and up to 16 users at once. There,
             on a 0-to-1 score where 0.5 is a coin flip, the eavesdropper scored 0.93 with no defense, 0.90 with
             padding and 0.52 with Sealed.</li>
+          <li>The tradeoff chart uses the paper's runs, not this page's 77 replays: 160 questions per point, scored
+            by the stronger of two eavesdroppers. The grey band reaches 0.61, the highest score that randomly shuffled
+            labels beat only 5% of the time in any of these runs. For one person, questions per minute is 60 divided by
+            the time per answer; with a shared beat it counts everyone's answers.</li>
           <li>Medical questions come from HealthCareMagic, a public set of anonymized patient questions; everyday
             questions come from Databricks Dolly. Answers are the model's own and are not medical advice.</li>
           <li>Limits: one laptop type, answers capped at 256 tokens, and a defense tested on two models.</li>
@@ -684,6 +752,105 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     const s = D.summary[a];
     cost.insertAdjacentHTML("beforeend", `<span>${INFO[a].name}</span><span class="b" style="--c:${dk(a)};width:${(s.time / tmax * 100).toFixed(1)}%"></span><span class="v">${s.time.toFixed(1)} s</span>`);
   });
+
+  // ---------- tradeoff chart (paper's runs, from stats/results.json via build_data.py) ----------
+  const TR = D.trade, tchart = $("tchart"), tcap = $("tcap");
+  const BAND = Math.max(...TR.map(t => t.null95));
+  const at = (u, a) => TR.find(t => t.users === u && t.app === a);
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.append(e); return e; };
+  // label placement per point, chosen so labels clear neighbouring points: [dx, dy, anchor]
+  const LAB = { "1:open": [11, 4, "start"], "1:padded": [11, 5, "start"], "1:beat": [11, 4, "start"],
+    "1:bounded": [-8, -12, "end"], "1:sealed": [0, 22, "middle"],
+    "8:open": [11, 4, "start"], "8:beat": [11, 4, "start"], "8:bounded": [11, 4, "start"], "8:sealed": [11, 4, "start"],
+    "16:open": [-11, 4, "end"], "16:beat": [0, -13, "middle"], "16:bounded": [11, 4, "start"], "16:sealed": [11, 4, "start"] };
+  let tUsers = 1;
+  $("tlegend").innerHTML = APPS.map(a => `<li style="--c:${dk(a)}"><i></i>${INFO[a].name}</li>`).join("") +
+    '<li class="ghost"><i></i>Other group sizes</li>';
+  const tip = document.createElement("div"); tip.className = "ttip"; tchart.append(tip);
+  function showTip(t, x, y) {
+    tip.innerHTML = `<b>${INFO[t.app].name} · ${t.users} ${t.users === 1 ? "person" : "people"}</b>` +
+      `<span>Score ${t.auc.toFixed(2)} (95% range ${t.ci[0].toFixed(2)}–${t.ci[1].toFixed(2)})<br>${t.rpm.toFixed(1)} questions a minute</span>`;
+    tip.style.left = x + "px"; tip.style.top = y + "px"; tip.classList.add("on");
+  }
+  function drawTrade() {
+    tchart.querySelector("svg")?.remove();
+    const W = tchart.clientWidth; if (!W) return;
+    const narrow = W < 520, H = narrow ? 300 : 360, m = { l: 40, r: 14, t: 34, b: 44 };
+    const X = v => m.l + v / 50 * (W - m.l - m.r), Y = v => m.t + (1 - v) / 0.6 * (H - m.t - m.b);
+    const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img",
+      "aria-label": "Eavesdropper score against questions answered per minute for each setting; the numbers are in the table below" });
+    tchart.prepend(svg);
+    mk("rect", { x: m.l, y: Y(BAND), width: W - m.l - m.r, height: Y(0.4) - Y(BAND), fill: "#d9dcd6" }, svg);
+    mk("text", { x: W - m.r - 8, y: Y(0.4) - 9, "text-anchor": "end", class: "ax" }, svg).textContent = "no better than luck";
+    for (let v = 0.5; v <= 1.001; v += 0.1) {
+      mk("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "#c9ccc6", "stroke-width": 1, "stroke-dasharray": v < 0.55 ? "4 4" : "" }, svg);
+      mk("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end", class: "ax" }, svg).textContent = v.toFixed(1);
+    }
+    mk("text", { x: W - m.r - 4, y: Y(1) - 6, "text-anchor": "end", class: "ax" }, svg).textContent = "always right";
+    mk("text", { x: W - m.r - 4, y: Y(0.5) - 6, "text-anchor": "end", class: "ax" }, svg).textContent = "coin flip";
+    mk("line", { x1: m.l, x2: W - m.r, y1: Y(0.4), y2: Y(0.4), stroke: "#1c1d1a", "stroke-width": 1 }, svg);
+    for (let v = 0; v <= 50; v += 10) {
+      mk("line", { x1: X(v), x2: X(v), y1: Y(0.4), y2: Y(0.4) + 5, stroke: "#1c1d1a" }, svg);
+      mk("text", { x: X(v), y: Y(0.4) + 19, "text-anchor": "middle", class: "ax" }, svg).textContent = v;
+    }
+    mk("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axt" }, svg).textContent = "Questions answered per minute →";
+    mk("text", { x: 0, y: 12, class: "axt" }, svg).textContent = "Eavesdropper score (AUC)";
+    // trails: where each setting moves as more people share the beat
+    APPS.forEach(a => {
+      const pts = TR.filter(t => t.app === a); if (pts.length < 2) return;
+      mk("polyline", { class: "trail", points: pts.map(t => X(t.rpm) + "," + Y(t.auc)).join(" "), fill: "none",
+        stroke: dk(a), "stroke-width": 1.5, "stroke-dasharray": "2 4", "stroke-linecap": "round", opacity: .55 }, svg);
+    });
+    // points; applyUsers() styles the selected group and lifts it on top
+    ptEls = TR.map(t => {
+      const cx = X(t.rpm), cy = Y(t.auc), g = mk("g", { class: "pt" }, svg);
+      const hit = mk("circle", { class: "hit", cx, cy, r: 14, "aria-label":
+        `${INFO[t.app].name}, ${t.users} ${t.users === 1 ? "person" : "people"}: score ${t.auc.toFixed(2)}, ${t.rpm.toFixed(1)} questions a minute` }, g);
+      const dot = mk("circle", { class: "dot", cx, cy, "pointer-events": "none" }, g);
+      let lab = null;
+      if (!narrow) {
+        const [dx, dy, anchor] = LAB[t.users + ":" + t.app];
+        lab = mk("text", { x: cx + dx, y: cy + dy, "text-anchor": anchor, class: "lab", "pointer-events": "none" }, g);
+        lab.textContent = INFO[t.app].name;
+      }
+      const show = () => showTip(t, cx, cy), hide = () => tip.classList.remove("on");
+      hit.addEventListener("pointerenter", show); hit.addEventListener("pointerleave", hide);
+      hit.addEventListener("focus", show); hit.addEventListener("blur", hide);
+      hit.addEventListener("click", () => { if (t.users !== tUsers) setUsers(t.users); else show(); });
+      return { t, g, hit, dot, lab };
+    });
+    applyUsers();
+  }
+  let ptEls = [];
+  function applyUsers() {
+    ptEls.forEach(({ t, g, hit, dot, lab }) => {
+      const on = t.users === tUsers, c = dk(t.app);
+      g.classList.toggle("off", !on);
+      dot.setAttribute("r", on ? 7 : 4.5); dot.setAttribute("fill", on ? c : "#e9ebe8");
+      dot.setAttribute("stroke", on ? "#e9ebe8" : c); dot.setAttribute("stroke-width", on ? 2 : 1.5);
+      dot.style.r = on ? "7px" : "4.5px";
+      hit.setAttribute("tabindex", on ? 0 : -1);
+      if (lab) lab.style.display = on ? "" : "none";
+      if (on) g.parentNode.append(g);
+    });
+  }
+  const CAP = {
+    1: () => `<strong>One person at a time.</strong> Sealed hides the topic, but the server answers only ${at(1, "sealed").rpm.toFixed(1)} questions a minute, against ${at(1, "open").rpm.toFixed(1)} with no defense. Alone on one laptop, Sealed sits right at the edge of luck (${at(1, "sealed").auc.toFixed(2)}).`,
+    8: () => `<strong>Eight people share one beat.</strong> Sealed now answers ${at(8, "sealed").rpm.toFixed(1)} questions a minute, ${(at(8, "sealed").rpm / at(1, "sealed").rpm).toFixed(1)} times as many as alone, and the eavesdropper scores ${at(8, "sealed").auc.toFixed(2)}, a coin flip. No defense still leaks (${at(8, "open").auc.toFixed(2)}). Padding was not run in this test.`,
+    16: () => `<strong>Sixteen people.</strong> Sealed reaches ${at(16, "sealed").rpm.toFixed(1)} questions a minute, ${(at(16, "sealed").rpm / at(1, "sealed").rpm).toFixed(1)} times as many as alone, still at a coin flip (${at(16, "sealed").auc.toFixed(2)}). Beat keeps leaking the answer's length (${at(16, "beat").auc.toFixed(2)}).`,
+  };
+  function setUsers(u) {
+    tUsers = u; tip.classList.remove("on");
+    document.querySelectorAll("#tseg button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.u === u)));
+    tcap.innerHTML = CAP[u](); ptEls.length ? applyUsers() : drawTrade();
+  }
+  document.querySelectorAll("#tseg button").forEach(b => b.addEventListener("click", () => setUsers(+b.dataset.u)));
+  $("ttable").innerHTML = "<thead><tr><th>Setting</th><th>1 person</th><th>8 people</th><th>16 people</th></tr></thead><tbody>" +
+    APPS.map(a => `<tr><th>${INFO[a].name}</th>` + [1, 8, 16].map(u => { const t = at(u, a);
+      return t ? `<td>${t.auc.toFixed(2)} <small>(${t.ci[0].toFixed(2)}–${t.ci[1].toFixed(2)})</small><br>${t.rpm.toFixed(1)} / min</td>` : "<td>not run</td>"; }).join("") + "</tr>").join("") +
+    "</tbody>";
+  drawTrade(); setUsers(1);
+  let rT, lastW = tchart.clientWidth; addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => { if (tchart.clientWidth !== lastW) { lastW = tchart.clientWidth; drawTrade(); } }, 120); });
 
   // ---------- start ----------
   setApp(state.app, false);
